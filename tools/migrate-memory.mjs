@@ -9,9 +9,9 @@
  * 幂等：指纹已存在的行跳过，可以反复跑。
  */
 
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { createRequire } from 'node:module'
 import { openSoulDb } from '../lib/db.js'
@@ -28,7 +28,37 @@ if (!existsSync(OLD_DB)) {
   process.exit(0)
 }
 
-const old = new DatabaseSync(OLD_DB, { readOnly: true, allowExtension: true })
+/**
+ * 打开旧库（只读优先）。
+ *
+ * 两种现实会让「直接开」失败：
+ *   1. 库在只读挂载点上——SQLite 连接时仍要能写，会报 `unable to open database file`；
+ *   2. WAL 模式的库，只读连接打不开 -wal。
+ * 两种都退一步解决：拷一份到临时目录，开那份副本，旧库一个字节都不动。
+ */
+function openOldDb(path) {
+  const attempt = (target, opts) => {
+    const db = new DatabaseSync(target, opts)
+    // 构造是懒的，探测一次才知道真能不能用
+    db.prepare('SELECT COUNT(*) AS n FROM memory').get()
+    return db
+  }
+  try {
+    return attempt(path, { readOnly: true, allowExtension: true })
+  } catch (error) {
+    const dir = mkdtempSync(join(tmpdir(), 'whale-migrate-'))
+    const copy = join(dir, 'memory.db')
+    copyFileSync(path, copy)
+    for (const suffix of ['-wal', '-shm']) {
+      const side = path + suffix
+      if (existsSync(side)) copyFileSync(side, copy + suffix)
+    }
+    console.warn(`直接打开失败（${error.message}），已拷副本再读：${copy}`)
+    return attempt(copy, { allowExtension: true })
+  }
+}
+
+const old = openOldDb(OLD_DB)
 try {
   const sqliteVec = require('sqlite-vec')
   old.loadExtension(sqliteVec.getLoadablePath())
