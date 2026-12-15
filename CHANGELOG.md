@@ -2,6 +2,12 @@
 
 ## 未发布
 
+- **适配 DSH 0.3.0**（2026-12-15）：
+  - `engines.dsh` 从 `<0.3.0-0` 放宽到 `<0.4.0-0`；0.3.0 下逐项核对过用到的接口
+    （`tools.register` 已带 `output`、`systemPrompt.context`、`schedule`、`webServer`、事件）。
+  - Web 路由不再自己调 `connection.requestRejection`——这个 API 在 0.3.0 已被移除，
+    三处路由都因拿不到它而返回 503，设置页的面板整个空白。现在认证与来源检查由
+    WebServer 的路由 `auth`（默认 `required`）负责，handler 只收到准入后的请求。
 - **鲸梦瘦身改成强制的两轮**（2026-12-11）：之前只写了「调 dream_keep」，模型可以只跑 dry run 就收工——
   12-10 那晚就是这么漏的：报告了 268 条可忘，一条没删。现在写成两步，缺一不可：
   1. 先 dry run 拿清单；
