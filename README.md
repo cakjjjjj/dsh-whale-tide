@@ -29,7 +29,7 @@
 
 ## 安装
 
-需要 DSH（`>=0.1.0-rc.6 <0.3.0-0`），Node ≥ 24（用到 `node:sqlite`）。
+需要 DSH（`>=0.1.0-rc.6 <0.4.0-0`），Node ≥ 24（用到 `node:sqlite`）。
 
 从 GitHub 装：
 
